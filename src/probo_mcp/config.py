@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,15 @@ PROBO_DOMAIN = ".probo.dk"
 
 class ConfigError(RuntimeError):
     """Raised when the server is missing or has invalid configuration."""
+
+
+#: What Claude Desktop passes for an extension setting left empty: the template itself, not "".
+_UNFILLED = re.compile(r"\$\{user_config\.\w+\}")
+
+
+def _filled(env: Mapping[str, str]) -> dict[str, str]:
+    """``env`` without unfilled ``${user_config.…}`` placeholders, so empty extension settings count as unset."""
+    return {k: v for k, v in env.items() if not _UNFILLED.fullmatch(v.strip())}
 
 
 SETUP_HINT = (
@@ -206,7 +216,7 @@ class Settings:
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         """Build settings from environment variables (``PROBO_*``)."""
-        env = os.environ if env is None else env
+        env = _filled(os.environ if env is None else env)
         saved = load_saved(config_path(env))
         raw_url = env.get("PROBO_BASE_URL", "").strip() or saved.get("base_url", "")
         raw_username = env.get("PROBO_USERNAME", "").strip() or saved.get("username", "")

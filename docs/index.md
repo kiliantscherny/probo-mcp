@@ -86,7 +86,7 @@ Then add the server. It needs no settings:
 === "Claude Code"
 
     ```sh
-    claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.0 probo-mcp
+    claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.1 probo-mcp
     ```
 
 === "Any MCP client"
@@ -96,7 +96,7 @@ Then add the server. It needs no settings:
       "mcpServers": {
         "probo": {
           "command": "uvx",
-          "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.3.0", "probo-mcp"]
+          "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.3.1", "probo-mcp"]
         }
       }
     }

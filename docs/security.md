@@ -54,7 +54,7 @@ real request from a fake one.
 | Read the server's environment (`ps eww`) | The password isn't in it, unless you pass it in `PROBO_PASSWORD` or start the server with `op run`. |
 | Ask the macOS keychain (`security find-generic-password`) | macOS asks you, every time. The dialog is the same as the server's, so **deny any prompt you didn't just cause** by asking about ProBo. |
 | Ask 1Password (`op read`) | 1Password asks you, but after one approval it stays unlocked for about 10 minutes ([details](configuration.md#1password)). Prefer the keychain with Claude Code. |
-| Change probo-mcp's code, then wait for your next approval | Run a released version (`uvx --from …@v0.3.0`), not a checkout you work on with an agent, and turn on Claude Code's sandbox so the agent can't write outside its project. |
+| Change probo-mcp's code, then wait for your next approval | Run a released version (`uvx --from …@v0.3.1`), not a checkout you work on with an agent, and turn on Claude Code's sandbox so the agent can't write outside its project. |
 | Run `probo-mcp setup` | It refuses without a terminal, and it can only save a password, never read one. |
 
 On Windows and Linux, the keychain doesn't ask per read, so any program running as you can read the

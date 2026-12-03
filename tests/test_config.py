@@ -53,6 +53,20 @@ def test_environment_overrides_the_settings_file(no_real_settings: Path) -> None
     assert (s.base_url, s.username) == ("https://cabin.probo.dk", "file@example.com")
 
 
+def test_empty_claude_desktop_settings_count_as_unset(
+    no_real_settings: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from probo_mcp import credentials
+
+    # Claude Desktop passes "${user_config.x}" itself for an extension setting left empty.
+    save_settings(no_real_settings, "https://example.probo.dk", "me@example.com")
+    monkeypatch.setattr(credentials, "get_password", lambda base, user: "from-keychain")
+    unfilled = {f"PROBO_{k.upper()}": f"${{user_config.{k}}}" for k in ("base_url", "username", "password")}
+    s = Settings.from_env({**unfilled, "PROBO_PASSWORD": " ${user_config.password} "})
+    assert (s.base_url, s.username, s.password) == ("https://example.probo.dk", "me@example.com", "from-keychain")
+    assert "plain text" not in caplog.text  # the placeholder isn't mistaken for a password
+
+
 def test_probo_config_picks_another_file(tmp_path: Path) -> None:
     other = tmp_path / "cabin.toml"
     save_settings(other, "https://cabin.probo.dk", "me@example.com")

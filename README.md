@@ -52,7 +52,7 @@ Point it at your ProBo item in 1Password (it finds it for you), or type your sit
 - **Claude Code:**
 
   ```sh
-  claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.0 probo-mcp
+  claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.1 probo-mcp
   ```
 
 Then ask: *"What's new in ProBo?"*, or in Danish, *"hvad er nyt i ejerforeningen?"* See [Your password](https://kiliantscherny.github.io/probo-mcp/configuration/#your-password) and [AI agents and your password](https://kiliantscherny.github.io/probo-mcp/security/#ai-agents-and-your-password).

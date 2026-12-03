@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## 0.3.1 (2026-12-03)
+
+- Fix: with the Claude Desktop extension's settings left empty, as the docs say, the server reported
+  that it wasn't set up. Claude Desktop passes an empty setting as the text `${user_config.base_url}`
+  rather than as nothing. Such placeholders now count as unset, so the settings from `probo-mcp setup`
+  are used. An empty password field is no longer mistaken for a plain-text password.
+
 ## 0.3.0 (2026-12-03)
 
 - `probo-mcp setup` asks where your login is: **a 1Password item** or **typed in** (password in the

@@ -12,7 +12,7 @@ Most clients accept this shape:
   "mcpServers": {
     "probo": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.3.0", "probo-mcp"]
+      "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.3.1", "probo-mcp"]
     }
   }
 }
