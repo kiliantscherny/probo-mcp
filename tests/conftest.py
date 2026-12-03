@@ -84,6 +84,16 @@ def pdf_headers(name: str = "Budget 2026.pdf") -> dict[str, str]:
     return {"content-type": "application/pdf", "content-disposition": f'attachment; filename="{name}"'}
 
 
+@pytest.fixture(autouse=True)
+def no_real_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Keep tests away from the developer's own `probo-mcp setup` file and PROBO_* variables."""
+    path = tmp_path / "probo-mcp-config" / "config.toml"
+    monkeypatch.setattr("probo_mcp.config.default_config_path", lambda: path)
+    for name in ("PROBO_BASE_URL", "PROBO_USERNAME", "PROBO_PASSWORD", "PROBO_CONFIG", "PROBO_HTTP_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    return path
+
+
 @pytest.fixture
 def probo_site() -> Iterator[respx.Router]:
     """Mock every allowlisted ProBo route with fixtures."""

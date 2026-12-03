@@ -1,7 +1,7 @@
 """The ProBo password in the operating system's keychain, out of files and environment variables.
 
-Save it once with ``probo-mcp --set-password`` in a terminal. The server reads it when it first
-logs in and keeps it only in memory.
+Save it once with ``probo-mcp setup`` in a terminal. The server reads it when it first logs in and
+keeps it only in memory.
 
 On macOS the item is created with no trusted applications (``security ... -T ""``), so every read
 shows a system dialog that you have to approve. An AI agent running commands as your user can't

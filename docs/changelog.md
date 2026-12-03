@@ -3,6 +3,21 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## 0.2.0 (2026-12-03)
+
+- **`probo-mcp setup`**: one command, in your own terminal, saves your ProBo site and e-mail in a
+  settings file and the password in the system keychain (or a 1Password `op://` reference), then
+  checks the login. MCP clients need no settings afterwards, and every field in the Claude Desktop
+  extension's form is optional. `probo-mcp forget` removes it all again. `--set-password` and
+  `--forget-password` still work.
+- `PROBO_CONFIG` points at another settings file, e.g. one per association.
+- The settings file refuses a plain password: only an `op://` reference may be saved in it.
+- Docs: a security model for AI agents that run commands as you, with deny rules and the sandbox for
+  Claude Code, and pinned releases for the code that receives your password.
+- pypdf 7 (text is unchanged on real PDFs apart from a few spaces); its fontTools hint is kept out
+  of the log.
+- The docs deploy builds and deploys in separate jobs.
+
 ## 0.1.0 (2026-11-27)
 
 First release.

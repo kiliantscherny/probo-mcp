@@ -196,6 +196,10 @@ class ProboClient:
                 )
             self._logged_in = True
 
+    async def check_login(self) -> None:
+        """Log in now, raising `LoginError` if the username or password is wrong."""
+        await self._login(force=True)
+
     async def _request(
         self, method: str, path: str, params: dict[str, str] | None, headers: dict[str, str] | None
     ) -> httpx.Response:

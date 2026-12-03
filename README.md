@@ -34,29 +34,28 @@
 - **A complete local archive**: `fetch_history` (or `probo-mcp --fetch-history`) saves all past news and the whole document archive as Markdown, PDFs and text.
 - **Prompts** for "what's new", summarising a document, and preparing for the general meeting.
 - **Read-only by construction**: an allowlist of routes is checked before every request, and the only thing ever submitted is the login form.
-- **Your password stays out of reach**: kept in the system keychain (`probo-mcp --set-password`; on macOS every read needs your approval) or 1Password, never in config files. The login only ever goes to a `*.probo.dk` site.
+- **One-time setup, then no settings**: `probo-mcp setup` saves your site and e-mail, and keeps your password in the system keychain (on macOS every read needs your approval) or 1Password, never in a config file or chat. The login only ever goes to a `*.probo.dk` site.
 - **Safe over HTTP too**: it only listens on this computer unless you pass `--allow-remote`, which requires a bearer token.
 - **One-click Claude Desktop extension** (`.mcpb`).
 
 ## Quick start
 
-**Claude Desktop:** download the `.mcpb` from the [latest release](https://github.com/kiliantscherny/probo-mcp/releases/latest), double-click it, and enter your ProBo address and e-mail. Leave the password empty and save it in the keychain instead (below).
-
-**Claude Code:**
+First, once, **in your own terminal** (not through an AI agent):
 
 ```sh
-# once, in your own terminal (not through Claude): save the password in the system keychain
-uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp --set-password
-
-claude mcp add probo -s user \
-  -e PROBO_BASE_URL=https://<association>.probo.dk \
-  -e PROBO_USERNAME=you@example.com \
-  -- uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp
+uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
 ```
 
-Using 1Password? Add `-e PROBO_PASSWORD='op://Private/ProBo/password'` instead of saving to the keychain; the server resolves it itself. See [Your password](https://kiliantscherny.github.io/probo-mcp/configuration/#your-password).
+It asks for your ProBo site, e-mail and password, keeps the password in the system keychain (or takes a 1Password `op://` reference), and checks the login. Then add the server, with no settings:
 
-Then ask: *"What's new in ProBo?"*, or in Danish, *"hvad er nyt i ejerforeningen?"*
+- **Claude Desktop:** download the `.mcpb` from the [latest release](https://github.com/kiliantscherny/probo-mcp/releases/latest), double-click it, and leave every field empty.
+- **Claude Code:**
+
+  ```sh
+  claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.2.0 probo-mcp
+  ```
+
+Then ask: *"What's new in ProBo?"*, or in Danish, *"hvad er nyt i ejerforeningen?"* See [Your password](https://kiliantscherny.github.io/probo-mcp/configuration/#your-password) and [AI agents and your password](https://kiliantscherny.github.io/probo-mcp/security/#ai-agents-and-your-password).
 
 ## Development
 

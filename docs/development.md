@@ -94,7 +94,7 @@ for private repositories on Enterprise plans. `SHA256SUMS` is published either w
 
 ```text
 src/probo_mcp/
-├── __main__.py      CLI (stdio / streamable HTTP, --set-password, --fetch-history)
+├── __main__.py      CLI: setup / forget, stdio / streamable HTTP, --fetch-history
 ├── http_auth.py     bearer-token check for streamable HTTP
 ├── server.py        MCPServer assembly: metadata, lifespan, cache hints, extensions
 ├── tools.py         tools (+ elicitation resolver)
@@ -107,7 +107,7 @@ src/probo_mcp/
 ├── parsers.py       HTML → models (no I/O)
 ├── markdown.py      models → Markdown
 ├── client.py        HTTP: login, allowlist, cache
-├── config.py        settings + op:// resolution
+├── config.py        settings: environment, the setup file, op:// resolution
 ├── credentials.py   system keychain
 └── models.py        Pydantic output models
 ```

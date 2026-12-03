@@ -54,8 +54,9 @@ def manifest(tools: list[dict], prompts: list[dict]) -> dict:
             "Unofficial, read-only connector for EG ProBo (probo.dk), the portal used by Danish owners' "
             "associations and housing co-ops. Ask Claude what's new, summarise documents and meeting "
             "papers, search the document archive, or open an interactive ProBo browser in the chat. "
-            "Nothing can be sent, changed or deleted in ProBo. Keep the password in the system keychain "
-            "(run `probo-mcp --set-password` once) or 1Password (an op:// reference), not in these settings."
+            "Nothing can be sent, changed or deleted in ProBo. Set it up once in your terminal with "
+            "`uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup`, which saves the password "
+            "in the system keychain; then every setting here can stay empty."
         ),
         "author": {"name": "Kilian Tscherny", "url": REPO},
         "repository": {"type": "git", "url": REPO},
@@ -84,21 +85,21 @@ def manifest(tools: list[dict], prompts: list[dict]) -> dict:
         "user_config": {
             "base_url": {
                 "type": "string",
-                "title": "ProBo site",
-                "description": "Your association's ProBo address, e.g. https://<association>.probo.dk",
-                "required": True,
+                "title": "ProBo site (optional)",
+                "description": "Leave empty if you ran `probo-mcp setup`. Otherwise https://<association>.probo.dk",
+                "required": False,
             },
             "username": {
                 "type": "string",
-                "title": "Username (e-mail)",
-                "description": "The e-mail you log in to ProBo with, or a 1Password op:// reference.",
-                "required": True,
+                "title": "Username (optional)",
+                "description": "Leave empty if you ran `probo-mcp setup`. Otherwise your ProBo login e-mail.",
+                "required": False,
             },
             "password": {
                 "type": "string",
                 "title": "Password (optional)",
                 "description": (
-                    "Best left empty: save it with `probo-mcp --set-password` instead, so only you can approve "
+                    "Best left empty: `probo-mcp setup` saves it in the system keychain, where only you can approve "
                     "reading it. Or a 1Password op:// reference. A password typed here is passed to the server "
                     "in its environment, where other programs running as you can read it."
                 ),

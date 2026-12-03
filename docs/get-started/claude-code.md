@@ -1,57 +1,74 @@
 # Claude Code
 
-## From GitHub (no checkout)
+## Add the server
 
-First save your password in the system keychain. Do this in your own terminal, not through Claude:
-
-```sh
-uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp --set-password
-```
-
-Then register the server **without** a password:
+First run [the one-time setup](index.md#1-set-up-once-in-your-own-terminal) in your own terminal:
 
 ```sh
-claude mcp add probo -s user \
-  -e PROBO_BASE_URL=https://<association>.probo.dk \
-  -e PROBO_USERNAME=you@example.com \
-  -- uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp
+uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
 ```
 
-`-s user` makes the server available in every project. Leave it out to register it only for the
-current directory.
+Then add the server. It needs no settings, because it reads what `setup` saved:
 
-When the server first logs in, macOS asks whether `security` may use the item: choose **Allow**
-(not "Always Allow"). If you use 1Password, add `-e PROBO_PASSWORD='op://Private/ProBo/password'`
-instead of saving to the keychain; see [Your password](../configuration.md#your-password).
+```sh
+claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.2.0 probo-mcp
+```
 
-!!! warning "Don't put the password itself in `-e PROBO_PASSWORD=…`"
+- `-s user` makes it available in every project. Leave it out to add it only for the current folder.
+- `@v0.2.0` pins a release, so the code that receives your password only changes when you choose to
+  update. Leave it out to always run the latest version.
+
+The first time you ask about ProBo in a session, macOS asks whether `security` may use the ProBo
+password: choose **Allow**, not "Always Allow". See [Your password](../configuration.md#your-password).
+
+!!! warning "Don't pass the password with `-e`"
     `claude mcp add` stores `-e` values in plain text in `~/.claude.json`, which Claude can read.
+    `-e PROBO_BASE_URL=…` and `-e PROBO_USERNAME=…` are fine if you prefer them to the settings file.
+
+## Extra protection
+
+Claude Code can run commands on your computer as you, so it could in principle ask the keychain or
+1Password for the password itself, which brings up the same approval prompt as the server. Two
+settings make that harder:
+
+- **Deny the commands that read secrets.** Add these to `~/.claude/settings.json`:
+
+    ```json
+    {
+      "permissions": {
+        "deny": [
+          "Bash(security find-generic-password:*)",
+          "Bash(security find-internet-password:*)",
+          "Bash(security dump-keychain:*)",
+          "Bash(op read:*)",
+          "Bash(op item get:*)",
+          "Bash(op run:*)"
+        ]
+      }
+    }
+    ```
+
+    These only stop the commands as typed: a script could still run them. They're a guard, not a wall.
+
+- **Turn on the [sandbox](https://code.claude.com/docs/en/sandboxing)** (`/sandbox`). It limits where
+  commands can write, so an agent can't change the installed copy of probo-mcp that receives your
+  password.
+
+More in [Privacy & security](../security.md#ai-agents-and-your-password).
 
 ## From a local checkout
 
-Use this if you're working on the server. With the password in the keychain:
+For working on the server itself:
 
 ```sh
 git clone https://github.com/kiliantscherny/probo-mcp && cd probo-mcp
 uv sync
-PROBO_BASE_URL=https://<association>.probo.dk PROBO_USERNAME=you@example.com uv run probo-mcp --set-password
-
-claude mcp add probo -s user \
-  -e PROBO_BASE_URL=https://<association>.probo.dk \
-  -e PROBO_USERNAME=you@example.com \
-  -- uv --directory "$PWD" run probo-mcp
+uv run probo-mcp setup           # in your own terminal
+claude mcp add probo-dev -- uv --directory "$PWD" run probo-mcp
 ```
 
-Or, with 1Password, settings from an `.env` file of `op://` references, which the server resolves itself:
-
-```sh
-git clone https://github.com/kiliantscherny/probo-mcp && cd probo-mcp
-uv sync
-cp .env.example .env    # set PROBO_BASE_URL and op:// references, never the password itself
-
-claude mcp add probo -s user -- \
-  uv --directory "$PWD" run --env-file "$PWD/.env" probo-mcp
-```
+Don't use a checkout as your everyday server: an agent working in that folder can change the code
+that receives your password.
 
 ## Check it's working
 

@@ -12,32 +12,29 @@ Most clients accept this shape:
   "mcpServers": {
     "probo": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp", "probo-mcp"],
-      "env": {
-        "PROBO_BASE_URL": "https://<association>.probo.dk",
-        "PROBO_USERNAME": "you@example.com"
-      }
+      "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.2.0", "probo-mcp"]
     }
   }
 }
 ```
 
-The password isn't in it: save it once with `probo-mcp --set-password`, or add
-`"PROBO_PASSWORD": "op://Private/ProBo/password"` for 1Password. See [Your password](../configuration.md#your-password).
+It needs no settings once you've run [the one-time setup](index.md#1-set-up-once-in-your-own-terminal)
+(`probo-mcp setup`). To override what `setup` saved, add an `"env"` block with the
+[environment variables](../configuration.md#environment-variables), but never the password itself.
 
 ## Claude Desktop config file
 
 This is an alternative to the [extension](claude-desktop.md). Edit
 `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, or
 `%APPDATA%\Claude\claude_desktop_config.json` on Windows. Use the JSON above, or this version, which
-runs a local checkout with its settings in an `.env` file (keychain or `op://` references, never the password):
+runs a local checkout (after `uv run probo-mcp setup` in it):
 
 ```json
 {
   "mcpServers": {
     "probo": {
       "command": "uv",
-      "args": ["--directory", "/path/to/probo-mcp", "run", "--env-file", "/path/to/probo-mcp/.env", "probo-mcp"]
+      "args": ["--directory", "/path/to/probo-mcp", "run", "probo-mcp"]
     }
   }
 }

@@ -1,7 +1,11 @@
+from collections.abc import Callable
+from pathlib import Path
+
 import pytest
 
 from probo_mcp import __main__ as cli
 from probo_mcp import __version__
+from probo_mcp.config import load_saved, save_settings
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -70,41 +74,134 @@ def test_fetch_history_runs_until_done(monkeypatch: pytest.MonkeyPatch, capsys: 
     assert sections_seen == [("news", "document"), ("news", "document")]
 
 
-def test_set_password_needs_a_real_terminal(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("argv", [["setup"], ["forget"], ["--set-password"]])
+def test_setup_needs_a_real_terminal(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     import io
 
     monkeypatch.setattr("sys.stdin", io.StringIO(""))  # e.g. run by an agent, with no terminal
     with pytest.raises(SystemExit) as exit_info:
-        cli.main(["--set-password"])
+        cli.main(argv)
     assert exit_info.value.code == 2
     assert "your own terminal" in capsys.readouterr().err
 
 
-def test_set_password_saves_for_the_configured_site(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def terminal(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]]:
+    """Pretend to be a terminal that answers ``input()`` with the given lines; returns the questions."""
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+
+    def answer(*lines: str) -> list[str]:
+        questions: list[str] = []
+        replies = iter(lines)
+
+        def fake_input(question: str = "") -> str:
+            questions.append(question)
+            try:
+                return next(replies)
+            except StopIteration:
+                raise EOFError from None  # out of answers: like pressing Ctrl-D
+
+        monkeypatch.setattr("builtins.input", fake_input)
+        return questions
+
+    return answer
+
+
+@pytest.fixture
+def keychain(monkeypatch: pytest.MonkeyPatch) -> dict[tuple[str, str], str]:
     from probo_mcp import credentials
 
-    saved = []
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    monkeypatch.setattr("sys.stderr.isatty", lambda: True)
-    monkeypatch.setenv("PROBO_BASE_URL", "example.probo.dk")
-    monkeypatch.setenv("PROBO_USERNAME", "me@example.com")
-    monkeypatch.setattr(credentials, "set_password", lambda base, user: saved.append((base, user)))
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main(["--set-password"])
-    assert exit_info.value.code == 0
-    assert saved == [("https://example.probo.dk", "me@example.com")]
+    store: dict[tuple[str, str], str] = {}
+    monkeypatch.setattr(credentials, "set_password", lambda base, user: store.__setitem__((base, user), "pw"))
+    monkeypatch.setattr(credentials, "get_password", lambda base, user: store.get((base, user)))
+    monkeypatch.setattr(credentials, "delete_password", lambda base, user: store.pop((base, user), None) is not None)
+    return store
 
 
-def test_set_password_refuses_other_sites(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    monkeypatch.setattr("sys.stderr.isatty", lambda: True)
-    monkeypatch.setenv("PROBO_BASE_URL", "https://evil.example")
+def run(argv: list[str]) -> int:
     with pytest.raises(SystemExit) as exit_info:
-        cli.main(["--set-password"])
-    assert exit_info.value.code == 2
+        cli.main(argv)
+    return int(exit_info.value.code or 0)
+
+
+def test_setup_saves_everything(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    terminal("example.probo.dk", " me@example.com ", "", "n")  # site, username, keychain: yes, check login: no
+    assert run(["setup"]) == 0
+    assert keychain == {("https://example.probo.dk", "me@example.com"): "pw"}
+    assert load_saved(no_real_settings) == {"base_url": "https://example.probo.dk", "username": "me@example.com"}
+    assert "claude mcp add probo -s user -- uvx" in capsys.readouterr().out
+
+
+def test_setup_again_offers_the_saved_values(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
+) -> None:
+    save_settings(no_real_settings, "https://example.probo.dk", "me@example.com")
+    questions = terminal("", "", "", "n")  # keep both
+    assert run(["setup"]) == 0
+    assert "[https://example.probo.dk]" in questions[0]
+    assert "[me@example.com]" in questions[1]
+    assert load_saved(no_real_settings)["username"] == "me@example.com"
+
+
+def test_setup_with_a_1password_reference(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
+) -> None:
+    terminal("example.probo.dk", "me@example.com", "n", "op://Private/ProBo/password", "n")
+    assert run(["setup"]) == 0
+    assert keychain == {}
+    assert load_saved(no_real_settings)["password"] == "op://Private/ProBo/password"
+
+
+def test_setup_never_saves_a_plain_password(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
+) -> None:
+    terminal("example.probo.dk", "me@example.com", "n", "hunter2")
+    assert run(["setup"]) == 2
+    assert not no_real_settings.exists()
+
+
+def test_setup_refuses_other_sites(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    terminal("https://evil.example")
+    assert run(["setup"]) == 2
     assert "probo.dk" in capsys.readouterr().err
+    assert keychain == {}
+    assert not no_real_settings.exists()
+
+
+def test_setup_checks_the_login(
+    terminal: Callable[..., list[str]], keychain: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from probo_mcp.client import LoginError, ProboClient
+
+    async def wrong_password(self: ProboClient) -> None:
+        raise LoginError("ProBo login failed.")
+
+    monkeypatch.setattr(ProboClient, "check_login", wrong_password)
+    terminal("example.probo.dk", "me@example.com", "", "")
+    assert run(["setup"]) == 1
+
+    async def fine(self: ProboClient) -> None:
+        pass
+
+    monkeypatch.setattr(ProboClient, "check_login", fine)
+    terminal("example.probo.dk", "me@example.com", "", "y")
+    assert run(["setup"]) == 0
+
+
+def test_forget_removes_the_password_and_the_file(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
+) -> None:
+    terminal("example.probo.dk", "me@example.com", "", "n")
+    run(["setup"])
+    assert run(["forget"]) == 0
+    assert keychain == {}
+    assert not no_real_settings.exists()
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "::", "example.com"])
@@ -139,3 +236,12 @@ def test_short_http_tokens_are_refused(served: list, monkeypatch: pytest.MonkeyP
         cli.main(["--transport", "streamable-http", "--host", "0.0.0.0", "--allow-remote"])
     assert exit_info.value.code == 2
     assert served == []
+
+
+def test_setup_can_be_cancelled(
+    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    terminal("example.probo.dk")  # then Ctrl-D: input() raises EOFError
+    assert run(["setup"]) == 1
+    assert "Cancelled" in capsys.readouterr().err
+    assert not no_real_settings.exists()

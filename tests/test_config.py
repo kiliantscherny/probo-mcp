@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from probo_mcp.config import ConfigError, Settings, resolve_secret
+from probo_mcp.config import ConfigError, Settings, load_saved, resolve_secret, save_settings
 
 ENV = {"PROBO_BASE_URL": "example.probo.dk/member/", "PROBO_USERNAME": " me@example.com ", "PROBO_PASSWORD": "pw"}
 
@@ -34,9 +34,71 @@ def test_from_env_optional_overrides(tmp_path: Path) -> None:
     assert s.archive_dir == tmp_path / "archive"
 
 
-def test_missing_settings_are_listed() -> None:
-    with pytest.raises(ConfigError, match=r"setting\(s\): PROBO_BASE_URL, PROBO_USERNAME\."):
+def test_missing_settings_point_to_setup() -> None:
+    with pytest.raises(ConfigError, match=r"no PROBO_BASE_URL or PROBO_USERNAME\). Run `probo-mcp setup`"):
         Settings.from_env({"PROBO_USERNAME": "  "})
+
+
+def test_site_and_username_from_the_settings_file(no_real_settings: Path) -> None:
+    save_settings(no_real_settings, "https://example.probo.dk", 'me+"quoted"@example.com')
+    s = Settings.from_env({"PROBO_PASSWORD": "pw"})
+    assert (s.base_url, s.username) == ("https://example.probo.dk", 'me+"quoted"@example.com')
+    if sys.platform != "win32":
+        assert stat.S_IMODE(no_real_settings.stat().st_mode) == 0o600
+
+
+def test_environment_overrides_the_settings_file(no_real_settings: Path) -> None:
+    save_settings(no_real_settings, "https://home.probo.dk", "file@example.com")
+    s = Settings.from_env({"PROBO_BASE_URL": "cabin.probo.dk", "PROBO_PASSWORD": "pw"})
+    assert (s.base_url, s.username) == ("https://cabin.probo.dk", "file@example.com")
+
+
+def test_probo_config_picks_another_file(tmp_path: Path) -> None:
+    other = tmp_path / "cabin.toml"
+    save_settings(other, "https://cabin.probo.dk", "me@example.com")
+    s = Settings.from_env({"PROBO_CONFIG": str(other), "PROBO_PASSWORD": "pw"})
+    assert s.base_url == "https://cabin.probo.dk"
+
+
+def test_settings_file_site_must_be_probo_too(no_real_settings: Path) -> None:
+    no_real_settings.parent.mkdir(parents=True)
+    no_real_settings.write_text('base_url = "https://evil.example"\nusername = "me@example.com"\n')
+    with pytest.raises(ConfigError, match=r"must be https://<association>\.probo\.dk"):
+        Settings.from_env({"PROBO_PASSWORD": "pw"})
+
+
+def test_broken_settings_file_is_reported(no_real_settings: Path) -> None:
+    no_real_settings.parent.mkdir(parents=True)
+    no_real_settings.write_text("base_url = ")
+    with pytest.raises(ConfigError, match="Could not read the settings file"):
+        Settings.from_env({"PROBO_PASSWORD": "pw"})
+
+
+def test_settings_file_password_must_be_a_reference(no_real_settings: Path, tmp_path: Path) -> None:
+    no_real_settings.parent.mkdir(parents=True)
+    no_real_settings.write_text('base_url = "example.probo.dk"\nusername = "me@example.com"\npassword = "hunter2"\n')
+    with pytest.raises(ConfigError, match="only hold a 1Password op:// reference"):
+        Settings.from_env({})
+    with pytest.raises(ValueError, match="op:// reference"):
+        save_settings(tmp_path / "x.toml", "https://example.probo.dk", "me@example.com", "hunter2")
+
+
+def test_settings_file_reference_is_resolved(
+    no_real_settings: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from probo_mcp import config
+
+    save_settings(no_real_settings, "https://example.probo.dk", "me@example.com", "op://Private/ProBo/password")
+    resolved: list[str] = []
+    monkeypatch.setattr(
+        config, "resolve_secret", lambda v: resolved.append(v) or ("s3cret" if v.startswith("op://") else v)
+    )
+    assert Settings.from_env({}).password == "s3cret"
+    assert "op://Private/ProBo/password" in resolved
+
+
+def test_missing_settings_file_is_fine(tmp_path: Path) -> None:
+    assert load_saved(tmp_path / "nope.toml") == {}
 
 
 @pytest.mark.parametrize(
@@ -86,7 +148,7 @@ def test_password_from_the_keychain_when_not_in_the_environment(monkeypatch: pyt
     assert asked == [("https://example.probo.dk", "me@example.com")]
 
     monkeypatch.setattr(credentials, "get_password", lambda *a: None)
-    with pytest.raises(ConfigError, match="probo-mcp --set-password"):
+    with pytest.raises(ConfigError, match="probo-mcp setup"):
         Settings.from_env(env)
 
     def refused(*a):

@@ -4,29 +4,33 @@ The easiest way to use probo-mcp is as a Claude Desktop extension (an `.mcpb` bu
 
 ## Install the extension
 
-1. Download `probo-mcp-<version>.mcpb` from the
+1. Run [the one-time setup](index.md#1-set-up-once-in-your-own-terminal) in a terminal:
+
+    ```sh
+    uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
+    ```
+
+2. Download `probo-mcp-<version>.mcpb` from the
    [latest GitHub release](https://github.com/kiliantscherny/probo-mcp/releases/latest).
-2. Open it: double-click the file, or drag it onto the Claude Desktop window, or use
+3. Open it: double-click the file, drag it onto the Claude Desktop window, or use
    **Settings → Extensions → Install extension…**.
-3. Click **Install** and fill in the settings form:
+4. Click **Install**. **Leave every setting empty**: the extension reads what `setup` saved.
+5. Make sure the extension is **enabled**, then start a new chat.
 
-    | Setting | What to enter |
-    |---|---|
-    | **ProBo site** | Your association's address, e.g. `https://<association>.probo.dk` |
-    | **Username** | The e-mail you log in with |
-    | **Password** | Best left **empty**: run `probo-mcp --set-password` in a terminal instead (see [Your password](../configuration.md#your-password)). A password typed here is kept in the system keychain, but it is passed to the server in its environment, where other programs running as you can read it. |
-    | **Download folder** | Where downloaded documents are saved (default `~/Downloads/probo`) |
+The first time you ask about ProBo after Claude Desktop starts, macOS asks whether `security` may use
+the ProBo password: choose **Allow**, not "Always Allow". See [Your password](../configuration.md#your-password).
 
-4. Make sure the extension is **enabled**, then start a new chat.
+Claude Desktop installs Python and the dependencies itself (the bundle uses its `uv` runtime).
 
-Claude Desktop installs Python and the dependencies itself (the bundle uses its `uv` runtime), so
-there is nothing else to install.
+### The settings form
 
-!!! tip "Keep the password in 1Password instead"
-    If you use the [1Password CLI](https://developer.1password.com/docs/cli/), enter a secret
-    reference such as `op://Private/ProBo/password` in the **Password** field. The server resolves it
-    with `op read` when it starts, and the 1Password app asks you to approve with Touch ID.
-    See [Configuration → 1Password](../configuration.md#1password).
+Every field is optional. Fill one in only to override what `setup` saved:
+
+| Setting | What it's for |
+|---|---|
+| **ProBo site**, **Username** | Override the saved ones, e.g. for a [second association](../configuration.md#more-than-one-association). |
+| **Password** | Leave **empty**. A password typed here reaches the server in its environment, where other programs running as you can read it. A 1Password `op://` reference is fine. |
+| **Download folder**, **Archive folder** | Where downloaded documents and the [local archive](../features/tools.md#whats-new-and-the-local-archive) go (default `~/Downloads/probo` and `~/Documents/probo`). |
 
 ## Try it
 
@@ -42,7 +46,8 @@ nothing in ProBo.
 ## Updating and removing
 
 Install a newer `.mcpb` to update. To remove it, open **Settings → Extensions**, choose ProBo, and
-click **Uninstall**.
+click **Uninstall**. To remove the saved password and settings too, run `probo-mcp forget` in a terminal
+(`uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp forget`).
 
 ## Without the extension
 

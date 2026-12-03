@@ -68,23 +68,25 @@ Connect it to Claude Desktop, Claude Code or any MCP client, and ask things like
 
 ## Quick start
 
+First, once, **in your own terminal** (not through an AI agent). It asks for your ProBo site, e-mail and
+password, and keeps the password in the system keychain:
+
+```sh
+uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
+```
+
+Then add the server. It needs no settings:
+
 === "Claude Desktop"
 
     1. Download `probo-mcp-<version>.mcpb` from the [latest release](https://github.com/kiliantscherny/probo-mcp/releases/latest).
     2. Double-click it (or drag it onto Claude Desktop) and click **Install**.
-    3. Enter your ProBo address (`https://<association>.probo.dk`) and e-mail. Leave the password empty
-       and save it with `probo-mcp --set-password` instead ([why](configuration.md#your-password)).
+    3. Leave every setting empty.
 
 === "Claude Code"
 
     ```sh
-    # once, in your own terminal: save the password in the system keychain
-    uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp --set-password
-
-    claude mcp add probo -s user \
-      -e PROBO_BASE_URL=https://<association>.probo.dk \
-      -e PROBO_USERNAME=you@example.com \
-      -- uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp
+    claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.2.0 probo-mcp
     ```
 
 === "Any MCP client"
@@ -94,16 +96,11 @@ Connect it to Claude Desktop, Claude Code or any MCP client, and ask things like
       "mcpServers": {
         "probo": {
           "command": "uvx",
-          "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp", "probo-mcp"],
-          "env": {
-            "PROBO_BASE_URL": "https://<association>.probo.dk",
-            "PROBO_USERNAME": "you@example.com"
-          }
+          "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.2.0", "probo-mcp"]
         }
       }
     }
     ```
 
-Keep the password out of config files: save it in the system keychain with
-`probo-mcp --set-password`, or use a [1Password reference](configuration.md#1password). See
-[Your password](configuration.md#your-password).
+Your password never goes into a config file or a chat. See [Your password](configuration.md#your-password)
+and [AI agents and your password](security.md#ai-agents-and-your-password).
