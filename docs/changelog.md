@@ -3,6 +3,15 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## 0.3.0 (2026-12-03)
+
+- `probo-mcp setup` asks where your login is: **a 1Password item** or **typed in** (password in the
+  system keychain). For 1Password, press Enter to find Login items whose website is a `probo.dk` site,
+  or give the item's name or ID. Setup reads only the item's metadata and username, never the
+  password, and saves references by ID, so renaming the item or vault doesn't break them.
+- `probo-mcp forget` never touches a 1Password item.
+- Tests can't reach a real 1Password CLI or keychain.
+
 ## 0.2.0 (2026-12-03)
 
 - **`probo-mcp setup`**: one command, in your own terminal, saves your ProBo site and e-mail in a

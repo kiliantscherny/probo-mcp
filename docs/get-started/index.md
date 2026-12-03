@@ -14,9 +14,14 @@ You need:
 uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
 ```
 
-It asks for your ProBo site, e-mail and password, and offers to check that the login works. The
-password goes into the system keychain (or you give a [1Password reference](../configuration.md#1password)).
-The site and e-mail go into a small settings file. After this, your MCP client needs **no settings**.
+It asks where your ProBo login is:
+
+1. **A 1Password item.** Press Enter and it finds Login items whose website is a `probo.dk` site,
+   or give the item's name or ID. It reads the site and e-mail from the item; the password stays in
+   1Password.
+2. **Typed in.** Your site, e-mail and password; the password goes into the system keychain.
+
+Then it offers to check that the login works. After this, your MCP client needs **no settings**.
 
 !!! warning "Type your password only into this command"
     Run `setup` yourself, in a terminal window, not by asking an AI agent to run it. It refuses to run

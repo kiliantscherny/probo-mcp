@@ -105,6 +105,13 @@ def save_settings(path: Path, base_url: str, username: str, password_ref: str | 
         raise
 
 
+def find_op(op_binary: str = "op") -> str | None:
+    """The 1Password CLI, on ``PATH`` or where it is usually installed; None if it isn't."""
+    return shutil.which(op_binary) or next(
+        (path for path in OP_FALLBACK_LOCATIONS if op_binary == "op" and shutil.which(path)), None
+    )
+
+
 def resolve_secret(value: str, *, op_binary: str = "op") -> str:
     """Return ``value``, or the secret it references if it is a 1Password ``op://`` reference.
 
@@ -114,9 +121,7 @@ def resolve_secret(value: str, *, op_binary: str = "op") -> str:
     """
     if not value.startswith(OP_PREFIX):
         return value
-    binary = shutil.which(op_binary) or next(
-        (path for path in OP_FALLBACK_LOCATIONS if op_binary == "op" and shutil.which(path)), None
-    )
+    binary = find_op(op_binary)
     if binary is None:
         raise ConfigError(f"{value!r} is a 1Password reference, but the 1Password CLI ('op') is not installed")
     try:

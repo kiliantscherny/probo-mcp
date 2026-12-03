@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from . import __version__
 
@@ -142,10 +143,18 @@ def _yes(question: str) -> bool:
     return input(f"{question} [Y/n]: ").strip().lower() in ("", "y", "yes", "j", "ja")
 
 
+@dataclass(frozen=True)
+class _Login:
+    """What setup found: the site, and where the username and password come from."""
+
+    base_url: str
+    username: str  # the e-mail, or an op:// reference to it
+    password_ref: str | None  # an op:// reference; None means the system keychain
+
+
 def _setup() -> int:
     """``probo-mcp setup``: for a person at a terminal, never an agent."""
-    from . import credentials
-    from .config import ConfigError, _normalise_base_url, config_path, load_saved, save_settings
+    from .config import ConfigError, config_path, find_op, load_saved, save_settings
 
     if not _interactive():
         return 2
@@ -155,50 +164,43 @@ def _setup() -> int:
     except ConfigError as e:
         print(f"{e}\nIt will be replaced.", file=sys.stderr)
         saved = {}
-    print("Set up probo-mcp. The site and username are saved in", path, "and the password in the system keychain.")
+    has_op = find_op() is not None
+    print("Set up probo-mcp. Where should it get your ProBo login?")
+    print("  1) A 1Password item" + ("" if has_op else " (needs the 1Password CLI, which isn't installed)"))
+    print("  2) Type the site, e-mail and password here (the password goes in the system keychain)")
+    choice = _ask("Choose 1 or 2", "1" if has_op else "2")
+    if choice not in ("1", "2"):
+        print("Choose 1 or 2.", file=sys.stderr)
+        return 2
     try:
-        base_url = _normalise_base_url(
-            _ask(
-                "ProBo site (https://<association>.probo.dk)", os.environ.get("PROBO_BASE_URL") or saved.get("base_url")
-            )
-        )
+        login = _from_1password(saved) if choice == "1" else _typed(saved)
     except ConfigError as e:
         print(e, file=sys.stderr)
         return 2
-    username = _ask("Username (the e-mail you log in with)", os.environ.get("PROBO_USERNAME") or saved.get("username"))
-    if not username or username.startswith("op://"):
-        print("Give the username itself (not an op:// reference).", file=sys.stderr)
-        return 2
-
-    password_ref = None
-    use_keychain = _yes("Save the password in the system keychain? (Say no to use a 1Password reference)")
-    if use_keychain:
-        try:
-            credentials.set_password(base_url, username)
-        except credentials.CredentialError as e:
-            print(e, file=sys.stderr)
-            return 1
-    else:
-        password_ref = _ask("1Password reference for the password (op://vault/item/password)", saved.get("password"))
-        if not password_ref.startswith("op://"):
-            print("That isn't an op:// reference; nothing was saved.", file=sys.stderr)
-            return 2
-    save_settings(path, base_url, username, password_ref)
-    print(f"Saved {username} for {base_url}.")
+    if login is None:
+        return 1
+    save_settings(path, login.base_url, login.username, login.password_ref)
+    print(f"Saved in {path}.")
 
     if os.environ.get("PROBO_PASSWORD", "").strip():
         print("Note: PROBO_PASSWORD is set in this terminal; where it's set, it wins over these settings.")
-    prompt = {"darwin": " macOS will ask whether `security` may read the password."}.get(sys.platform, "")
-    if password_ref:
+    if login.password_ref:
         prompt = " 1Password will ask you to approve."
-    if _yes(f"Check the login now?{prompt}") and not _check_login(base_url, username, password_ref):
+    else:
+        prompt = {"darwin": " macOS will ask whether `security` may read the password."}.get(sys.platform, "")
+    if _yes(f"Check the login now?{prompt}") and not _check_login(login):
         return 1
     print(
         "\nNow add the server to your MCP client; it needs no settings:\n"
         f"  Claude Code:    claude mcp add probo -s user -- uvx --from {INSTALL_FROM} probo-mcp\n"
         "  Claude Desktop: install the .mcpb extension and leave every field empty."
     )
-    if sys.platform == "darwin" and use_keychain:
+    if login.password_ref:
+        print(
+            "\nAfter you approve, 1Password stays unlocked for about 10 minutes for the app that asked. With Claude "
+            "Code, add the deny rules from https://kiliantscherny.github.io/probo-mcp/get-started/claude-code/"
+        )
+    elif sys.platform == "darwin":
         print(
             "\nWhen you first ask about ProBo, macOS asks whether `security` may use the password: choose Allow, "
             "never Always Allow. Deny any such prompt you didn't just cause."
@@ -206,7 +208,70 @@ def _setup() -> int:
     return 0
 
 
-def _check_login(base_url: str, username: str, password_ref: str | None) -> bool:
+def _from_1password(saved: dict[str, str]) -> _Login | None:
+    """Option 1: point at a Login item. Only its metadata and username are read, never the password."""
+    from . import onepassword
+    from .config import _normalise_base_url, resolve_secret
+
+    print("Looking up your 1Password Login items (1Password will ask you to approve)...")
+    items = onepassword.list_logins()
+    query = _ask("1Password item name or ID (Enter to find ProBo logins)")
+    if query:
+        item = onepassword.find(items, query)
+        if item is None:
+            print(
+                f"No single Login item is called {query!r}. Use its ID (Copy item UUID in 1Password).", file=sys.stderr
+            )
+            return None
+    else:
+        found = onepassword.probo_logins(items)
+        if not found:
+            print("No Login item has a probo.dk website. Run setup again and give the item's name or ID.")
+            return None
+        item = found[0]
+        if len(found) > 1:
+            for n, candidate in enumerate(found, 1):
+                print(f"  {n}) {candidate.title} ({candidate.vault_name}): {candidate.probo_site}")
+            pick = _ask("Which one", "1")
+            if not pick.isdigit() or not 1 <= int(pick) <= len(found):
+                print("That isn't one of the numbers.", file=sys.stderr)
+                return None
+            item = found[int(pick) - 1]
+
+    site = item.probo_site or _normalise_base_url(
+        _ask("The item has no probo.dk website. ProBo site (https://<association>.probo.dk)", saved.get("base_url"))
+    )
+    username_ref = item.reference("username")
+    username = resolve_secret(username_ref)  # the username only; the password stays a reference
+    if not _yes(f'Use "{item.title}" ({item.vault_name}): {username} on {site}?'):
+        return None
+    return _Login(base_url=site, username=username_ref, password_ref=item.reference("password"))
+
+
+def _typed(saved: dict[str, str]) -> _Login | None:
+    """Option 2: type the site and e-mail; the password goes in the system keychain."""
+    from . import credentials
+    from .config import ConfigError, _normalise_base_url
+
+    saved_username = saved.get("username", "")
+    base_url = _normalise_base_url(
+        _ask("ProBo site (https://<association>.probo.dk)", os.environ.get("PROBO_BASE_URL") or saved.get("base_url"))
+    )
+    default_username = os.environ.get("PROBO_USERNAME") or (
+        "" if saved_username.startswith("op://") else saved_username
+    )
+    username = _ask("Username (the e-mail you log in with)", default_username or None)
+    if not username or username.startswith("op://"):
+        raise ConfigError("Give the username itself (for a 1Password item, choose option 1).")
+    try:
+        credentials.set_password(base_url, username)
+    except credentials.CredentialError as e:
+        print(e, file=sys.stderr)
+        return None
+    return _Login(base_url=base_url, username=username, password_ref=None)
+
+
+def _check_login(login: _Login) -> bool:
     import anyio
 
     from . import credentials
@@ -214,10 +279,14 @@ def _check_login(base_url: str, username: str, password_ref: str | None) -> bool
     from .config import ConfigError, resolve_secret
 
     async def check() -> None:
-        password = resolve_secret(password_ref) if password_ref else credentials.get_password(base_url, username)
+        username = resolve_secret(login.username)
+        if login.password_ref:
+            password = resolve_secret(login.password_ref)
+        else:
+            password = credentials.get_password(login.base_url, username)
         if not password:
             raise credentials.CredentialError("No password was found")
-        client = ProboClient(base_url, username, password, cache_seconds=0)
+        client = ProboClient(login.base_url, username, password, cache_seconds=0)
         try:
             await client.check_login()
         finally:
@@ -246,7 +315,9 @@ def _forget() -> int:
         saved = {}
     raw_url = os.environ.get("PROBO_BASE_URL") or saved.get("base_url")
     username = os.environ.get("PROBO_USERNAME") or saved.get("username")
-    if raw_url and username:
+    if username and username.startswith("op://"):
+        print("Your 1Password item is left as it is; only probo-mcp's settings are removed.")
+    elif raw_url and username:
         try:
             base_url = _normalise_base_url(raw_url)
             removed = credentials.delete_password(base_url, username)

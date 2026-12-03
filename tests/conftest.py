@@ -1,6 +1,7 @@
 """Shared fixtures: a fake ProBo site (respx) serving synthetic HTML fixtures."""
 
 import io
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -86,9 +87,17 @@ def pdf_headers(name: str = "Budget 2026.pdf") -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def no_real_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Keep tests away from the developer's own `probo-mcp setup` file and PROBO_* variables."""
+    """Keep tests away from the developer's own settings file, PROBO_* variables, 1Password and keychain."""
     path = tmp_path / "probo-mcp-config" / "config.toml"
     monkeypatch.setattr("probo_mcp.config.default_config_path", lambda: path)
+
+    # Never reach the developer's real 1Password or keychain: tests that need them fake them explicitly.
+    def only_fake_op(op_binary: str = "op") -> str | None:
+        return None if op_binary == "op" else shutil.which(op_binary)  # a test's own fake script is fine
+
+    monkeypatch.setattr("probo_mcp.config.find_op", only_fake_op)
+    monkeypatch.setattr("probo_mcp.onepassword.find_op", only_fake_op)
+    monkeypatch.setattr("probo_mcp.credentials.SECURITY", "/nonexistent/security")
     for name in ("PROBO_BASE_URL", "PROBO_USERNAME", "PROBO_PASSWORD", "PROBO_CONFIG", "PROBO_HTTP_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     return path

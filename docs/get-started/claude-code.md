@@ -11,15 +11,16 @@ uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
 Then add the server. It needs no settings, because it reads what `setup` saved:
 
 ```sh
-claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.2.0 probo-mcp
+claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.0 probo-mcp
 ```
 
 - `-s user` makes it available in every project. Leave it out to add it only for the current folder.
-- `@v0.2.0` pins a release, so the code that receives your password only changes when you choose to
+- `@v0.3.0` pins a release, so the code that receives your password only changes when you choose to
   update. Leave it out to always run the latest version.
 
-The first time you ask about ProBo in a session, macOS asks whether `security` may use the ProBo
-password: choose **Allow**, not "Always Allow". See [Your password](../configuration.md#your-password).
+The first time you ask about ProBo in a session, you approve reading the password: with 1Password,
+with Touch ID; with the macOS keychain, by choosing **Allow** (not "Always Allow") when macOS asks
+whether `security` may use it. See [Your password](../configuration.md#your-password).
 
 !!! warning "Don't pass the password with `-e`"
     `claude mcp add` stores `-e` values in plain text in `~/.claude.json`, which Claude can read.

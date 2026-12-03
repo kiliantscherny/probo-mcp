@@ -68,8 +68,8 @@ Connect it to Claude Desktop, Claude Code or any MCP client, and ask things like
 
 ## Quick start
 
-First, once, **in your own terminal** (not through an AI agent). It asks for your ProBo site, e-mail and
-password, and keeps the password in the system keychain:
+First, once, **in your own terminal** (not through an AI agent). Point it at your ProBo item in
+1Password, or type your site, e-mail and password for the system keychain:
 
 ```sh
 uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
@@ -86,7 +86,7 @@ Then add the server. It needs no settings:
 === "Claude Code"
 
     ```sh
-    claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.2.0 probo-mcp
+    claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.0 probo-mcp
     ```
 
 === "Any MCP client"
@@ -96,7 +96,7 @@ Then add the server. It needs no settings:
       "mcpServers": {
         "probo": {
           "command": "uvx",
-          "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.2.0", "probo-mcp"]
+          "args": ["--from", "git+https://github.com/kiliantscherny/probo-mcp@v0.3.0", "probo-mcp"]
         }
       }
     }

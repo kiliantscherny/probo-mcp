@@ -34,7 +34,7 @@
 - **A complete local archive**: `fetch_history` (or `probo-mcp --fetch-history`) saves all past news and the whole document archive as Markdown, PDFs and text.
 - **Prompts** for "what's new", summarising a document, and preparing for the general meeting.
 - **Read-only by construction**: an allowlist of routes is checked before every request, and the only thing ever submitted is the login form.
-- **One-time setup, then no settings**: `probo-mcp setup` saves your site and e-mail, and keeps your password in the system keychain (on macOS every read needs your approval) or 1Password, never in a config file or chat. The login only ever goes to a `*.probo.dk` site.
+- **One-time setup, then no settings**: `probo-mcp setup` uses your ProBo item in 1Password, or keeps the password in the system keychain (on macOS every read needs your approval), never in a config file or chat. The login only ever goes to a `*.probo.dk` site.
 - **Safe over HTTP too**: it only listens on this computer unless you pass `--allow-remote`, which requires a bearer token.
 - **One-click Claude Desktop extension** (`.mcpb`).
 
@@ -46,13 +46,13 @@ First, once, **in your own terminal** (not through an AI agent):
 uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
 ```
 
-It asks for your ProBo site, e-mail and password, keeps the password in the system keychain (or takes a 1Password `op://` reference), and checks the login. Then add the server, with no settings:
+Point it at your ProBo item in 1Password (it finds it for you), or type your site, e-mail and password (the password goes in the system keychain). It checks the login. Then add the server, with no settings:
 
 - **Claude Desktop:** download the `.mcpb` from the [latest release](https://github.com/kiliantscherny/probo-mcp/releases/latest), double-click it, and leave every field empty.
 - **Claude Code:**
 
   ```sh
-  claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.2.0 probo-mcp
+  claude mcp add probo -s user -- uvx --from git+https://github.com/kiliantscherny/probo-mcp@v0.3.0 probo-mcp
   ```
 
 Then ask: *"What's new in ProBo?"*, or in Danish, *"hvad er nyt i ejerforeningen?"* See [Your password](https://kiliantscherny.github.io/probo-mcp/configuration/#your-password) and [AI agents and your password](https://kiliantscherny.github.io/probo-mcp/security/#ai-agents-and-your-password).

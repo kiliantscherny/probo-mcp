@@ -201,7 +201,7 @@ def test_op_missing_is_explained() -> None:
 
 @posix_only
 def test_from_env_resolves_references(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_op(tmp_path, 'case "$3" in *username) printf me@example.com;; *) printf pw;; esac')
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+    op = fake_op(tmp_path, 'case "$3" in *username) printf me@example.com;; *) printf pw;; esac')
+    monkeypatch.setattr("probo_mcp.config.find_op", lambda op_binary="op": op)
     s = Settings.from_env({**ENV, "PROBO_USERNAME": "op://v/i/username", "PROBO_PASSWORD": "op://v/i/password"})
     assert (s.username, s.password) == ("me@example.com", "pw")

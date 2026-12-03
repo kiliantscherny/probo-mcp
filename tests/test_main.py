@@ -6,6 +6,7 @@ import pytest
 from probo_mcp import __main__ as cli
 from probo_mcp import __version__
 from probo_mcp.config import load_saved, save_settings
+from probo_mcp.onepassword import LoginItem
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -129,7 +130,7 @@ def run(argv: list[str]) -> int:
 def test_setup_saves_everything(
     terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    terminal("example.probo.dk", " me@example.com ", "", "n")  # site, username, keychain: yes, check login: no
+    terminal("2", "example.probo.dk", " me@example.com ", "n")  # typed login; don't check it
     assert run(["setup"]) == 0
     assert keychain == {("https://example.probo.dk", "me@example.com"): "pw"}
     assert load_saved(no_real_settings) == {"base_url": "https://example.probo.dk", "username": "me@example.com"}
@@ -140,34 +141,78 @@ def test_setup_again_offers_the_saved_values(
     terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
 ) -> None:
     save_settings(no_real_settings, "https://example.probo.dk", "me@example.com")
-    questions = terminal("", "", "", "n")  # keep both
+    questions = terminal("2", "", "", "n")  # keep both
     assert run(["setup"]) == 0
-    assert "[https://example.probo.dk]" in questions[0]
-    assert "[me@example.com]" in questions[1]
+    assert "[https://example.probo.dk]" in questions[1]
+    assert "[me@example.com]" in questions[2]
     assert load_saved(no_real_settings)["username"] == "me@example.com"
 
 
-def test_setup_with_a_1password_reference(
-    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
+ITEM = LoginItem(
+    id="itemid", title="ProBo", vault_id="vaultid", vault_name="Private", urls=("https://example.probo.dk/member/",)
+)
+OTHER = LoginItem(id="other", title="Bank", vault_id="vaultid", vault_name="Private", urls=("https://bank.example",))
+
+
+@pytest.fixture
+def one_password(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """A fake 1Password with ITEM and OTHER; returns the references that were read."""
+    from probo_mcp import config, onepassword
+
+    read: list[str] = []
+    monkeypatch.setattr(onepassword, "list_logins", lambda: [OTHER, ITEM])
+
+    def resolve(value: str) -> str:
+        read.append(value)
+        return "me@example.com" if value.endswith("/username") else value
+
+    monkeypatch.setattr(config, "resolve_secret", resolve)
+    return read
+
+
+def test_setup_finds_the_probo_item_in_1password(
+    terminal: Callable[..., list[str]], keychain: dict, one_password: list[str], no_real_settings: Path
 ) -> None:
-    terminal("example.probo.dk", "me@example.com", "n", "op://Private/ProBo/password", "n")
+    questions = terminal("1", "", "", "n")  # 1Password; find it; use it; don't check
     assert run(["setup"]) == 0
+    assert "me@example.com on https://example.probo.dk" in questions[-2]
+    assert load_saved(no_real_settings) == {
+        "base_url": "https://example.probo.dk",
+        "username": "op://vaultid/itemid/username",
+        "password": "op://vaultid/itemid/password",
+    }
+    assert one_password == ["op://vaultid/itemid/username"]  # never the password
     assert keychain == {}
-    assert load_saved(no_real_settings)["password"] == "op://Private/ProBo/password"
 
 
-def test_setup_never_saves_a_plain_password(
-    terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
+def test_setup_takes_a_1password_item_by_name(
+    terminal: Callable[..., list[str]], keychain: dict, one_password: list[str], no_real_settings: Path
 ) -> None:
-    terminal("example.probo.dk", "me@example.com", "n", "hunter2")
-    assert run(["setup"]) == 2
+    terminal("1", "probo", "y", "n")
+    assert run(["setup"]) == 0
+    assert load_saved(no_real_settings)["password"] == "op://vaultid/itemid/password"
+
+
+def test_setup_asks_for_the_site_if_the_item_has_none(
+    terminal: Callable[..., list[str]], keychain: dict, one_password: list[str], no_real_settings: Path
+) -> None:
+    terminal("1", "Bank", "example.probo.dk", "y", "n")
+    assert run(["setup"]) == 0
+    assert load_saved(no_real_settings)["base_url"] == "https://example.probo.dk"
+
+
+def test_setup_with_an_unknown_1password_item(
+    terminal: Callable[..., list[str]], keychain: dict, one_password: list[str], no_real_settings: Path
+) -> None:
+    terminal("1", "Nope")
+    assert run(["setup"]) == 1
     assert not no_real_settings.exists()
 
 
 def test_setup_refuses_other_sites(
     terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    terminal("https://evil.example")
+    terminal("2", "https://evil.example")
     assert run(["setup"]) == 2
     assert "probo.dk" in capsys.readouterr().err
     assert keychain == {}
@@ -183,25 +228,36 @@ def test_setup_checks_the_login(
         raise LoginError("ProBo login failed.")
 
     monkeypatch.setattr(ProboClient, "check_login", wrong_password)
-    terminal("example.probo.dk", "me@example.com", "", "")
+    terminal("2", "example.probo.dk", "me@example.com", "")
     assert run(["setup"]) == 1
 
     async def fine(self: ProboClient) -> None:
         pass
 
     monkeypatch.setattr(ProboClient, "check_login", fine)
-    terminal("example.probo.dk", "me@example.com", "", "y")
+    terminal("2", "example.probo.dk", "me@example.com", "y")
     assert run(["setup"]) == 0
 
 
 def test_forget_removes_the_password_and_the_file(
     terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path
 ) -> None:
-    terminal("example.probo.dk", "me@example.com", "", "n")
+    terminal("2", "example.probo.dk", "me@example.com", "n")
     run(["setup"])
     assert run(["forget"]) == 0
     assert keychain == {}
     assert not no_real_settings.exists()
+
+
+def test_forget_leaves_the_1password_item_alone(
+    terminal: Callable[..., list[str]], keychain: dict, one_password: list[str], no_real_settings: Path
+) -> None:
+    terminal("1", "", "", "n")
+    run(["setup"])
+    keychain[("https://example.probo.dk", "me@example.com")] = "unrelated"
+    assert run(["forget"]) == 0
+    assert not no_real_settings.exists()
+    assert keychain  # nothing deleted from the keychain
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "::", "example.com"])
@@ -241,7 +297,7 @@ def test_short_http_tokens_are_refused(served: list, monkeypatch: pytest.MonkeyP
 def test_setup_can_be_cancelled(
     terminal: Callable[..., list[str]], keychain: dict, no_real_settings: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    terminal("example.probo.dk")  # then Ctrl-D: input() raises EOFError
+    terminal("2", "example.probo.dk")  # then Ctrl-D: input() raises EOFError
     assert run(["setup"]) == 1
     assert "Cancelled" in capsys.readouterr().err
     assert not no_real_settings.exists()

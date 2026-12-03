@@ -24,6 +24,8 @@ class FakeRun:
 @pytest.fixture
 def mac(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "darwin")
+    # conftest points SECURITY nowhere; these tests fake subprocess.run, so the real path is safe here.
+    monkeypatch.setattr(credentials, "SECURITY", "/usr/bin/security")
 
 
 def test_account_is_per_login_and_site() -> None:

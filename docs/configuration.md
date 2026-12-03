@@ -6,22 +6,36 @@
 uvx --from git+https://github.com/kiliantscherny/probo-mcp probo-mcp setup
 ```
 
-Run it **in your own terminal**, not through an AI agent: it asks for your password, and refuses to
-run without a terminal. It saves:
+Run it **in your own terminal**, not through an AI agent; it refuses to run without a terminal. It
+asks where your ProBo login is:
 
-- **your password** in the [system keychain](#system-keychain), or, if you'd rather, a
-  [1Password reference](#1password) to it;
-- **your ProBo site and e-mail**, and the 1Password reference if you gave one, in a settings file.
-  Nothing in it is secret, and it's readable only by you:
+```text
+Set up probo-mcp. Where should it get your ProBo login?
+  1) A 1Password item
+  2) Type the site, e-mail and password here (the password goes in the system keychain)
+```
 
-    | | Settings file |
-    |---|---|
-    | macOS | `~/.config/probo-mcp/config.toml` |
-    | Linux | `$XDG_CONFIG_HOME/probo-mcp/config.toml` (usually `~/.config/…`) |
-    | Windows | `%APPDATA%\probo-mcp\config.toml` |
+**1) A 1Password item** (the default when the [1Password CLI](https://developer.1password.com/docs/cli/get-started/)
+is installed). Press Enter to find your Login items whose website is a `probo.dk` site, or give the
+item's name or ID. `setup` takes the site from the item's website and reads only the username; it
+never reads the password. It saves references to the item's fields by ID, so renaming the item or
+vault doesn't break them. The server reads the username and password from 1Password when it logs in.
 
-Then it offers to check that the login works. Run `setup` again to change anything; it suggests the
-saved values. `probo-mcp forget` removes the saved password and the settings file.
+**2) Typed in.** You give the site and e-mail; the password goes into the [system keychain](#system-keychain).
+On macOS you type it into Apple's own `security` tool.
+
+Either way the site, e-mail (or the reference to it) and the password reference go into a settings
+file. Nothing in it is secret, it's readable only by you, and it refuses a plain password:
+
+| | Settings file |
+|---|---|
+| macOS | `~/.config/probo-mcp/config.toml` |
+| Linux | `$XDG_CONFIG_HOME/probo-mcp/config.toml` (usually `~/.config/…`) |
+| Windows | `%APPDATA%\probo-mcp\config.toml` |
+
+Then it offers to check that the login works. Run `setup` again to change anything.
+`probo-mcp forget` removes the settings file and any password it saved in the keychain; it never
+touches your 1Password item.
 
 ## Environment variables
 
@@ -57,7 +71,7 @@ There are three ways, from best to worst:
 | | How | Who can read it |
 |---|---|---|
 | **System keychain** (default) | `probo-mcp setup` | macOS: only after you approve a system prompt, every time. Windows and Linux: programs running as you, while you're logged in. |
-| **1Password** | `setup` with a reference, or `PROBO_PASSWORD=op://…` | Only after Touch ID or your 1Password password, but then for about 10 minutes ([see below](#1password)). |
+| **1Password** | `setup`, option 1, or `PROBO_PASSWORD=op://…` | Only after Touch ID or your 1Password password, but then for about 10 minutes ([see below](#1password)). |
 | **Plain text** | `PROBO_PASSWORD=…` | Any program running as you, including AI agents. Not recommended. |
 
 ### System keychain
@@ -74,9 +88,9 @@ There are three ways, from best to worst:
 
 ### 1Password
 
-Give `setup` a [secret reference](https://developer.1password.com/docs/cli/secret-reference-syntax/)
-instead of saving the password in the keychain, and it saves the reference in the settings file. Or
-set it, or any other setting, in the environment:
+`setup` (option 1) saves [secret references](https://developer.1password.com/docs/cli/secret-reference-syntax/)
+to your ProBo item's username and password. You can also put references in the environment, for any
+setting:
 
 ```sh
 PROBO_USERNAME=op://Private/ProBo/username
